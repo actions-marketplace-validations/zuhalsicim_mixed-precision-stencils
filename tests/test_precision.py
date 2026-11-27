@@ -1,0 +1,85 @@
+"""The float32 effects the study is about, reproduced on small cases, and the variants' mechanics."""
+
+import numpy as np
+
+from mpstencils import diffusion
+from mpstencils.engine import F32, F64, VARIANTS, integrate
+
+
+def test_float32_spacing_at_288_is_two_to_the_minus_15():
+    assert np.spacing(np.float32(288.0)) == np.float32(2.0**-15)  # 3.05e-5 K
+    assert np.float32(288.0) + np.float32(1.5e-5) == np.float32(288.0)  # below half the spacing: lost
+    assert np.float32(288.0) + np.float32(1.6e-5) == np.float32(288.0) + np.float32(2.0**-15)
+
+
+def _tiny_perturbation(amplitude):
+    cfg = {"n": 64, "r": 0.02, "cases": 4, "modes": 3, "kmax": 1, "amplitude_k": amplitude, "background_k": 288.0,
+           "seed": 9}  # fmt: skip
+    return diffusion.setup(cfg)
+
+
+def _run(s, variant, steps=300):
+    return integrate(
+        lambda t: diffusion.operator(t, s["nu"], s["dx"]),
+        "euler",
+        s["background"],
+        s["perturbation"],
+        s["dt"],
+        steps,
+        VARIANTS[variant],
+        [0, steps],
+    )
+
+
+def test_float32_swamping_freezes_a_small_perturbation_on_288_k():
+    """Every increment is below half the spacing at 288 K, so float32 never changes the state at all."""
+    s = _tiny_perturbation(0.01)
+    dq = s["dt"] * diffusion.operator(F64, s["nu"], s["dx"])(s["background"] + s["perturbation"])
+    assert np.abs(dq).max() < 2.0**-16  # the whole field is below the threshold
+    run = _run(s, "f32")
+    assert run.lost_share == 1.0
+    np.testing.assert_array_equal(run.states[300], run.states[0])
+    exact = _run(s, "f64")
+    moved = np.abs(exact.states[300] - exact.states[0]).max()
+    assert moved > 10 * 2.0**-15  # the true answer moved by many float32 spacings
+
+
+def test_float64_arithmetic_inside_the_step_does_not_help_a_float32_state():
+    s = _tiny_perturbation(0.01)
+    run = _run(s, "f32-state-f64-step")
+    assert run.lost_share == 1.0
+    np.testing.assert_array_equal(run.states[300], run.states[0])
+
+
+def test_perturbation_form_and_compensation_recover_the_decay():
+    s = _tiny_perturbation(0.01)
+    exact = _run(s, "f64").states[300]
+    change = np.abs(exact - s["background"] - s["perturbation"]).max()
+    for variant, tol in (("f32-perturbation", 1e-4), ("f32-kahan", 0.05), ("f64-state-f32-tend", 0.05)):
+        err = np.abs(_run(s, variant).states[300] - exact).max()
+        assert err < tol * change, (variant, err, change)
+
+
+def test_kahan_keeps_what_the_addition_rounds_away():
+    """Adding 1e-6 K to 288 K 100,000 times: plain float32 stays at 288, compensated summation reaches 288.1."""
+    inc = np.float32(1e-6)
+    plain = total = np.float32(288.0)
+    comp = np.float32(0.0)
+    for _ in range(100_000):
+        plain = plain + inc
+        y = inc - comp
+        t = total + y
+        comp = (t - total) - y
+        total = t
+    assert plain == np.float32(288.0)
+    assert abs(float(total) - (288.0 + 100_000 * float(inc))) < 2.0**-15
+
+
+def test_variants_store_in_the_dtype_they_claim():
+    s = _tiny_perturbation(0.01)
+    for name, v in VARIANTS.items():
+        run = _run(s, name, steps=2)
+        assert run.states[2].dtype == F64  # returned in float64 for comparison
+        stored = run.states[2] - (s["background"] if v.perturbation else 0)
+        if v.storage == F32:
+            np.testing.assert_array_equal(stored.astype(F32).astype(F64), stored)
