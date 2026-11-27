@@ -1,0 +1,17 @@
+[project]
+name = "mixed-precision-stencils"
+version = "1.0.0"
+description = "Where single precision is safe in climate-model-type stencils, where it breaks, and which mixed-precision fix restores the double-precision answer."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
