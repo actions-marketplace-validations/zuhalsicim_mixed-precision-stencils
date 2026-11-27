@@ -1,0 +1,15 @@
+{
+ "cpu": "AMD Ryzen 7 5800HS with Radeon Graphics",
+ "logical_cores": 16,
+ "os": "Windows-11-10.0.26200-SP0",
+ "python": "3.12.16",
+ "numpy": "2.5.5",
+ "scipy": "1.18.1",
+ "workers": 8,
+ "config": "configs/full.json",
+ "wall_seconds": {
+  "diffusion": 51.8,
+  "advection": 407.4,
+  "shallow_water": 244.8
+ }
+}
