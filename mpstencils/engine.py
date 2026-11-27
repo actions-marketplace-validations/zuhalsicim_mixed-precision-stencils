@@ -91,6 +91,8 @@ class Run:
     states: dict[int, np.ndarray]  # step -> state in float64, background added back
     lost_share: float | None  # share of nonzero increments that left the stored value unchanged
     seconds: float
+    lost: int = 0  # number of such increments
+    nonzero: int = 0  # number of nonzero increments
 
 
 def integrate(
@@ -141,4 +143,4 @@ def integrate(
         if n in save_at:
             states[n] = stored.astype(F64) + base
     seconds = time.perf_counter() - start
-    return Run(states, None if comp is not None else lost / max(nonzero, 1), seconds)
+    return Run(states, None if comp is not None else lost / max(nonzero, 1), seconds, lost, nonzero)

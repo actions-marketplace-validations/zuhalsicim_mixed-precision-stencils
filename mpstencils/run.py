@@ -1,6 +1,7 @@
 """Run every case and variant from one config and write the results files.
 
     python -m mpstencils.run --config configs/full.json            # results/ and the README tables
+    python -m mpstencils.run --config configs/full.json --case advection   # one case only
     python -m mpstencils.run --config configs/smoke.json --results smoke-results --no-readme
 
 Each (case, variant) is one job in a process pool. Every job rebuilds its initial conditions from the
@@ -31,7 +32,6 @@ MODULES = {"diffusion": diffusion, "advection": advection, "shallow_water": shal
 
 
 def job(case: str, cfg: dict, variant: str) -> dict:
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
     return MODULES[case].evaluate(cfg, variant)
 
 
@@ -95,95 +95,167 @@ def environment() -> dict:
     }
 
 
+def merge(parts: list[dict]) -> dict:
+    """Join the results of consecutive chunks of cases into one result, as if run in one batch."""
+    out = {k: parts[0][k] for k in ("variant",)}
+    out["seconds"] = sum(p["seconds"] for p in parts)
+    out["lost"], out["nonzero"] = sum(p["lost"] for p in parts), sum(p["nonzero"] for p in parts)
+    out["lost_share"] = None if parts[0]["lost_share"] is None else out["lost"] / max(out["nonzero"], 1)
+    out["cases"] = sum(p["cases"] for p in parts)
+    out["steps"] = {}
+    for step, metrics in parts[0]["steps"].items():
+        out["steps"][step] = {
+            key: [x for p in parts for x in p["steps"][step][key]] if isinstance(val, list) else val
+            for key, val in metrics.items()
+        }
+    return out
+
+
+def run_jobs(jobs: list[tuple[str, str, dict, str]], workers: int, chunk: int) -> dict[str, dict[str, dict]]:
+    """jobs: (result key, module, cfg, variant). Each job runs in chunks of `chunk` cases, which keeps the
+    arrays of one process small (the runs are limited by memory traffic). Returns raw[key][variant]."""
+    raw: dict[str, dict[str, dict]] = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        futures = {
+            (key, v): [
+                pool.submit(job, mod, cfg | {"subset": (a, min(a + chunk, cfg["cases"]))}, v)
+                for a in range(0, cfg["cases"], chunk)
+            ]
+            for key, mod, cfg, v in jobs
+        }
+        for (key, v), futs in futures.items():
+            raw.setdefault(key, {})[v] = merge([f.result() for f in futs])
+            print(f"{key:28s} {v:20s} {raw[key][v]['seconds']:7.1f} s", flush=True)
+    return raw
+
+
+def write(out_dir: Path, name: str, obj: dict) -> None:
+    (out_dir / name).write_text(json.dumps(obj, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def diffusion_jobs(config: dict) -> list:
+    d = config["diffusion"]
+    jobs = [("diffusion", "diffusion", d, v) for v in d["variants"]]
+    for amp in d["sweep"]["amplitudes_k"]:
+        cfg = d | {"amplitude_k": amp, "cases": d["sweep"]["cases"]}
+        jobs += [(f"diffusion-sweep:{amp}", "diffusion", cfg, v) for v in d["sweep"]["variants"]]
+    return jobs
+
+
+def advection_jobs(config: dict) -> list:
+    a = config["advection"]
+    return [
+        (f"advection:{label}", "advection", a | {"background": bg}, v)
+        for label, bg in a["backgrounds"].items()
+        for v in a["variants"][label]
+    ]
+
+
+def shallow_water_jobs(config: dict) -> list:
+    w = config["shallow_water"]
+    return [("shallow_water", "shallow_water", w, v) for v in w["variants"]]
+
+
+def summarise_diffusion(config: dict, raw: dict) -> dict:
+    """Case 2: diffusion, and the amplitude sweep."""
+    d = config["diffusion"]
+    final = str(d["steps"])
+    diff = summarise(raw["diffusion"], "relative_error", "discretisation_relative", "f32", config["restore_threshold"])
+    diff["config"] = {k: v for k, v in d.items() if k != "sweep"}
+    diff["first_step"] = diffusion.first_step_increments(d)
+    diff["sweep"] = {}
+    for amp in d["sweep"]["amplitudes_k"]:
+        runs = raw[f"diffusion-sweep:{amp}"]
+        row = {
+            v: median_ci(runs[v]["steps"][final]["relative_error"]) | {"lost_share": runs[v]["lost_share"]}
+            for v in d["sweep"]["variants"]
+        }
+        row["discretisation_relative"] = median_ci(next(iter(runs.values()))["steps"][final]["discretisation_relative"])
+        diff["sweep"][str(amp)] = row
+    diff["sweep_config"] = d["sweep"]
+    return diff
+
+
+def summarise_advection(config: dict, raw: dict) -> dict:
+    """Case 1: advection, a pure tracer and the same bump on a 288 K background."""
+    a = config["advection"]
+    return {
+        "config": a,
+        "runs": {
+            label: summarise(
+                raw[f"advection:{label}"],
+                "error_vs_exact_scheme",
+                "discretisation_error",
+                "f32",
+                config["restore_threshold"],
+            )
+            for label in a["backgrounds"]
+        },
+    }
+
+
+def summarise_shallow_water(config: dict, raw: dict) -> dict:
+    """Case 3: linear shallow water. Besides the error, energy: does rounding change E by more than the
+    scheme's own (RK4) damping? The criterion is the same 1 % as for the error."""
+    w, raw = config["shallow_water"], raw["shallow_water"]
+    threshold = config["restore_threshold"]
+    sw = summarise(raw, "error_energy_norm", "discretisation_error_energy_norm", "f32", threshold)
+    final = sw["final_step"]
+    base = raw["f32"]["steps"][final]
+    sw["paired_energy_drift_vs_f32"] = {
+        name: paired(
+            np.abs(r["steps"][final]["energy_drift_beyond_scheme"]), np.abs(base["energy_drift_beyond_scheme"])
+        )
+        for name, r in raw.items()
+        if name != "f32"
+    }
+    sw["energy_drift_vs_scheme_damping"] = {}
+    for name, r in raw.items():
+        m = r["steps"][final]
+        ratio = np.abs(m["energy_drift_beyond_scheme"]) / np.abs(m["scheme_energy_drift"])
+        ci = median_ci(ratio)
+        sw["energy_drift_vs_scheme_damping"][name] = ci | {"conserves_like_float64": bool(ci["high"] < threshold)}
+    sw["config"] = w
+    sw["float32_spacing_at_depth_m"] = float(np.spacing(np.float32(w["depth_m"])))
+    return sw
+
+
+CASES = {
+    "diffusion": (diffusion_jobs, summarise_diffusion),
+    "advection": (advection_jobs, summarise_advection),
+    "shallow_water": (shallow_water_jobs, summarise_shallow_water),
+}
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/full.json")
     ap.add_argument("--results", default="results")
+    ap.add_argument("--case", choices=[*CASES, "all"], default="all")
+    ap.add_argument("--summary-only", action="store_true", help="rebuild the summaries from results/cases/")
     ap.add_argument("--no-readme", action="store_true", help="do not rewrite the README tables")
     args = ap.parse_args(argv)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     out_dir = Path(args.results)
     (out_dir / "cases").mkdir(parents=True, exist_ok=True)
-    threshold = config["restore_threshold"]
-    start = time.perf_counter()
-
-    jobs: list[tuple[str, str, dict, str]] = []  # (result key, module, cfg, variant)
-    d = config["diffusion"]
-    for v in d["variants"]:
-        jobs.append(("diffusion", "diffusion", d, v))
-    for amp in d["sweep"]["amplitudes_k"]:
-        cfg = d | {"amplitude_k": amp, "cases": d["sweep"]["cases"]}
-        for v in d["sweep"]["variants"]:
-            jobs.append((f"diffusion-sweep:{amp}", "diffusion", cfg, v))
-    a = config["advection"]
-    for label, bg in a["backgrounds"].items():
-        cfg = a | {"background": bg}
-        for v in a["variants"][label]:
-            jobs.append((f"advection:{label}", "advection", cfg, v))
-    w = config["shallow_water"]
-    for v in w["variants"]:
-        jobs.append(("shallow_water", "shallow_water", w, v))
-
-    raw: dict[str, dict[str, dict]] = {}
-    with ProcessPoolExecutor(max_workers=config["workers"]) as pool:
-        futures = {(key, v): pool.submit(job, mod, cfg, v) for key, mod, cfg, v in jobs}
-        for (key, v), fut in futures.items():
-            raw.setdefault(key, {})[v] = fut.result()
-            print(f"{key:28s} {v:20s} {raw[key][v]['seconds']:7.1f} s", flush=True)
-
-    def write(name: str, obj: dict) -> None:
-        (out_dir / name).write_text(json.dumps(obj, indent=1) + "\n", encoding="utf-8")
-
-    # Case 2: diffusion, and the amplitude sweep.
-    diff = summarise(raw["diffusion"], "relative_error", "discretisation_relative", "f32", threshold)
-    diff["config"] = {k: v for k, v in d.items() if k != "sweep"}
-    diff["first_step"] = diffusion.first_step_increments(d)
-    diff["sweep"] = {
-        str(amp): {
-            v: median_ci(raw[f"diffusion-sweep:{amp}"][v]["steps"][str(d["steps"])]["relative_error"])
-            | {"lost_share": raw[f"diffusion-sweep:{amp}"][v]["lost_share"]}
-            for v in d["sweep"]["variants"]
-        }
-        | {
-            "discretisation_relative": median_ci(
-                next(iter(raw[f"diffusion-sweep:{amp}"].values()))["steps"][str(d["steps"])]["discretisation_relative"]
-            )
-        }
-        for amp in d["sweep"]["amplitudes_k"]
-    }
-    diff["sweep_config"] = d["sweep"]
-    write("diffusion.json", diff)
-    write("cases/diffusion.json", raw["diffusion"])
-
-    # Case 1: advection, a pure tracer and the same bump on a 288 K background.
-    adv = {"config": a, "runs": {}}
-    for label in a["backgrounds"]:
-        adv["runs"][label] = summarise(
-            raw[f"advection:{label}"], "error_vs_exact_scheme", "discretisation_error", "f32", threshold
-        )
-        write(f"cases/advection-{label}.json", raw[f"advection:{label}"])
-    write("advection.json", adv)
-
-    # Case 3: shallow water.
-    sw = summarise(raw["shallow_water"], "error_energy_norm", "discretisation_error_energy_norm", "f32", threshold)
-    final = sw["final_step"]
-    base = raw["shallow_water"]["f32"]["steps"][final]
-    sw["paired_energy_drift_vs_f32"] = {
-        name: paired(
-            np.abs(r["steps"][final]["energy_drift_beyond_scheme"]), np.abs(base["energy_drift_beyond_scheme"])
-        )
-        for name, r in raw["shallow_water"].items()
-        if name != "f32"
-    }
-    sw["config"] = w
-    sw["float32_spacing_at_depth_m"] = float(np.spacing(np.float32(w["depth_m"])))
-    write("shallow_water.json", sw)
-    write("cases/shallow_water.json", raw["shallow_water"])
-
-    env = environment() | {"workers": config["workers"], "config": args.config}
-    env["wall_seconds"] = round(time.perf_counter() - start, 1)
-    write("environment.json", env)
-    print(f"done in {env['wall_seconds']} s")
+    env_file = out_dir / "environment.json"
+    env = json.loads(env_file.read_text(encoding="utf-8")) if env_file.exists() else {}
+    if not args.summary_only:
+        env |= environment() | {"workers": config["workers"], "config": Path(args.config).as_posix()}
+    env.setdefault("wall_seconds", {})
+    for name in CASES if args.case == "all" else [args.case]:
+        jobs, summary = CASES[name]
+        cases_file = out_dir / "cases" / f"{name}.json"
+        if args.summary_only:
+            raw = json.loads(cases_file.read_text(encoding="utf-8"))
+        else:
+            start = time.perf_counter()
+            raw = run_jobs(jobs(config), config["workers"], config["chunk_cases"])
+            env["wall_seconds"][name] = round(time.perf_counter() - start, 1)
+            print(f"{name} done in {env['wall_seconds'][name]} s", flush=True)
+            cases_file.write_text(json.dumps(raw) + "\n", encoding="utf-8", newline="\n")
+            write(out_dir, "environment.json", env)
+        write(out_dir, f"{name}.json", summary(config, raw))
     if not args.no_readme:
         subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "make_tables.py"), "--results", str(out_dir)], check=True

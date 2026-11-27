@@ -1,5 +1,6 @@
 {
   "workers": 4,
+  "chunk_cases": 4,
   "restore_threshold": 0.01,
   "diffusion": {
     "n": 32,

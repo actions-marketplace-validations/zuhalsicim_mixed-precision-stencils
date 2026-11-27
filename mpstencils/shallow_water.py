@@ -87,7 +87,8 @@ def setup(cfg: dict) -> dict:
     eta *= cfg["eta_rms_m"] / np.sqrt((eta**2).mean(axis=(-2, -1), keepdims=True))
     pert = np.stack([eta, np.zeros_like(eta), np.zeros_like(eta)])
     background = np.array([cfg["depth_m"], 0.0, 0.0]).reshape(3, 1, 1, 1)
-    return {"dx": dx, "dt": dt, "background": background, "perturbation": pert}
+    a, b = cfg.get("subset", (0, cases))  # a slice of the cases; all are drawn first
+    return {"dx": dx, "dt": dt, "background": background, "perturbation": pert[:, a:b]}
 
 
 def evaluate(cfg: dict, variant_name: str) -> dict:
@@ -109,7 +110,8 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     e_exact0 = energy(exact[0], depth)
     pert0 = run.states[0] - s["background"]
     e0, mean_depth0 = energy(pert0, depth), run.states[0][0].mean(axis=(-2, -1))
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share, "steps": {}}
+    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         pert = run.states[n] - s["background"]
         e = energy(pert, depth)

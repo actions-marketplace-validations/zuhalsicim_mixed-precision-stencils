@@ -65,6 +65,8 @@ def setup(cfg: dict) -> dict:
     xx, yy = np.meshgrid(x, x)
     rng = np.random.default_rng(cfg["seed"])
     k, amp, phase = random_modes(rng, cfg["cases"], cfg["modes"], cfg["kmax"], cfg["amplitude_k"])
+    a, b = cfg.get("subset", (0, cfg["cases"]))  # a slice of the cases; all are drawn first
+    k, amp, phase = k[a:b], amp[a:b], phase[a:b]
     pert0 = pde_exact(xx, yy, k, amp, phase, nu, 0.0, cfg["amplitude_k"])[None]
     return {
         "dx": dx,
@@ -100,7 +102,8 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     k, amp, phase = s["modes"]
     xx, yy = s["grid"]
     bg = cfg["background_k"]
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share, "steps": {}}
+    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         size = rms(exact[n])
         err = rms(run.states[n] - (bg + exact[n]))

@@ -66,6 +66,8 @@ def setup(cfg: dict) -> dict:
     u = (cfg["speed"] * np.cos(angle))[:, None, None]
     v = (cfg["speed"] * np.sin(angle))[:, None, None]
     dt = cfg["courant"] * dx / cfg["speed"]
+    a, b = cfg.get("subset", (0, cases))  # a slice of the cases; all are drawn first
+    x0, y0, kappa, u, v = x0[a:b], y0[a:b], kappa[a:b], u[a:b], v[a:b]
     return {
         "dx": dx,
         "dt": dt,
@@ -101,7 +103,8 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     bg, amp = cfg["background"], cfg["amplitude"]
     bump_mass = s["perturbation"].sum(axis=(0, -2, -1))
     mass0 = (run.states[0] - bg).sum(axis=(0, -2, -1))
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share, "steps": {}}
+    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         t = n * s["dt"]
         pde = amp * bump_average((x0 + u[:, 0, 0] * t) % 1, (y0 + v[:, 0, 0] * t) % 1, kappa, cfg["n"])

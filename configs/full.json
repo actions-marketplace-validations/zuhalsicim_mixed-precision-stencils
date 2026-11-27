@@ -1,5 +1,6 @@
 {
-  "workers": 14,
+  "workers": 8,
+  "chunk_cases": 25,
   "restore_threshold": 0.01,
   "diffusion": {
     "n": 64,
@@ -40,7 +41,7 @@
     "depth_m": 1000.0,
     "coriolis": 0.0001,
     "courant": 0.4,
-    "cases": 100,
+    "cases": 50,
     "modes": 6,
     "kmax": 3,
     "eta_rms_m": 0.1,
