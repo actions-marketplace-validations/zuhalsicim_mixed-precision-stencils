@@ -1,0 +1,52 @@
+{
+  "workers": 14,
+  "restore_threshold": 0.01,
+  "diffusion": {
+    "n": 64,
+    "r": 0.1,
+    "cases": 200,
+    "modes": 6,
+    "kmax": 3,
+    "amplitude_k": 0.01,
+    "background_k": 288.0,
+    "seed": 1,
+    "steps": 1000,
+    "save_at": [100, 300, 1000],
+    "variants": ["f64", "f32", "f32-state-f64-step", "f64-state-f32-tend", "f32-kahan", "f32-perturbation"],
+    "sweep": {
+      "amplitudes_k": [0.001, 0.01, 0.1, 1.0, 10.0],
+      "cases": 50,
+      "variants": ["f32", "f64-state-f32-tend", "f32-kahan", "f32-perturbation"]
+    }
+  },
+  "advection": {
+    "n": 64,
+    "cases": 100,
+    "kappa": [3.0, 6.0],
+    "speed": 1.0,
+    "courant": 0.4,
+    "amplitude": 1.0,
+    "seed": 2,
+    "save_times": [1, 3, 10],
+    "backgrounds": {"tracer": 0.0, "on_288": 288.0},
+    "variants": {
+      "tracer": ["f64", "f32", "f32-state-f64-step", "f64-state-f32-tend", "f32-kahan"],
+      "on_288": ["f64", "f32", "f32-state-f64-step", "f64-state-f32-tend", "f32-kahan", "f32-perturbation"]
+    }
+  },
+  "shallow_water": {
+    "n": 64,
+    "length_m": 2000000.0,
+    "depth_m": 1000.0,
+    "coriolis": 0.0001,
+    "courant": 0.4,
+    "cases": 100,
+    "modes": 6,
+    "kmax": 3,
+    "eta_rms_m": 0.1,
+    "seed": 3,
+    "steps": 2000,
+    "save_at": [500, 1000],
+    "variants": ["f64", "f32", "f32-state-f64-step", "f64-state-f32-tend", "f32-kahan", "f32-perturbation"]
+  }
+}

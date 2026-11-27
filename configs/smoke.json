@@ -1,0 +1,101 @@
+{
+  "workers": 4,
+  "restore_threshold": 0.01,
+  "diffusion": {
+    "n": 32,
+    "r": 0.1,
+    "cases": 8,
+    "modes": 6,
+    "kmax": 3,
+    "amplitude_k": 0.01,
+    "background_k": 288.0,
+    "seed": 1,
+    "steps": 100,
+    "save_at": [
+      50,
+      100
+    ],
+    "variants": [
+      "f64",
+      "f32",
+      "f32-state-f64-step",
+      "f64-state-f32-tend",
+      "f32-kahan",
+      "f32-perturbation"
+    ],
+    "sweep": {
+      "amplitudes_k": [
+        0.01,
+        1.0
+      ],
+      "cases": 6,
+      "variants": [
+        "f32",
+        "f64-state-f32-tend",
+        "f32-kahan",
+        "f32-perturbation"
+      ]
+    }
+  },
+  "advection": {
+    "n": 32,
+    "cases": 6,
+    "kappa": [
+      3.0,
+      6.0
+    ],
+    "speed": 1.0,
+    "courant": 0.4,
+    "amplitude": 1.0,
+    "seed": 2,
+    "save_times": [
+      0.5,
+      1
+    ],
+    "backgrounds": {
+      "tracer": 0.0,
+      "on_288": 288.0
+    },
+    "variants": {
+      "tracer": [
+        "f64",
+        "f32",
+        "f32-state-f64-step",
+        "f64-state-f32-tend",
+        "f32-kahan"
+      ],
+      "on_288": [
+        "f64",
+        "f32",
+        "f32-state-f64-step",
+        "f64-state-f32-tend",
+        "f32-kahan",
+        "f32-perturbation"
+      ]
+    }
+  },
+  "shallow_water": {
+    "n": 32,
+    "length_m": 2000000.0,
+    "depth_m": 1000.0,
+    "coriolis": 0.0001,
+    "courant": 0.4,
+    "cases": 6,
+    "modes": 6,
+    "kmax": 3,
+    "eta_rms_m": 0.1,
+    "seed": 3,
+    "steps": 100,
+    "save_at": [
+      50
+    ],
+    "variants": [
+      "f64",
+      "f32",
+      "f32-state-f64-step",
+      "f64-state-f32-tend",
+      "f32-kahan",
+      "f32-perturbation"
+    ]
+  }
+}
