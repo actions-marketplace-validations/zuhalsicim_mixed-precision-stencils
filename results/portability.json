@@ -1,0 +1,34 @@
+{
+ "gt4py_version": "1.2.6",
+ "dace_version": "2.0.0b2",
+ "cases": 4,
+ "n": 64,
+ "steps": 200,
+ "runs": [
+  {
+   "backend": "embedded",
+   "dtype": "float64",
+   "max_abs_diff_k": 0.0,
+   "max_diff_spacings": 0.0,
+   "identical_share": 1.0,
+   "max_change_from_start_k": 0.021951330063984642,
+   "seconds_per_step": 0.0010208644555168849,
+   "numpy_seconds_per_step": 7.819425009074621e-05
+  },
+  {
+   "backend": "embedded",
+   "dtype": "float32",
+   "max_abs_diff_k": 0.0,
+   "max_diff_spacings": 0.0,
+   "identical_share": 1.0,
+   "max_change_from_start_k": 0.021759033203125,
+   "seconds_per_step": 0.0010067244055675102,
+   "numpy_seconds_per_step": 6.95127495782799e-05
+  }
+ ],
+ "attempts": {
+  "embedded": "runs; results below",
+  "gtfn_cpu": "fails on Windows: after the CMake path fix in use_forward_slashes_for_cmake, MSVC stops with error C1083 on an object file whose path under the build folder is longer than 260 characters (gt4py's generated project names alone are about 270); not run",
+  "dace_cpu": "fails on Windows: the DaCe build passes GCC flags (-fPIC -O3 -march=native -Wall -Wextra) to MSVC, which rejects them (error D8021); not run"
+ }
+}
