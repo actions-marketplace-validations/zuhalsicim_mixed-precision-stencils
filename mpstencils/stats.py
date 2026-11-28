@@ -13,10 +13,11 @@ import numpy as np
 from scipy import stats as sps
 
 BOOTSTRAP_SEED = 12345
+LEVEL = 0.95
 RESAMPLES = 10_000
 
 
-def median_ci(values, level: float = 0.95, resamples: int = RESAMPLES, seed: int = BOOTSTRAP_SEED) -> dict:
+def median_ci(values, level: float = LEVEL, resamples: int = RESAMPLES, seed: int = BOOTSTRAP_SEED) -> dict:
     """Median and its percentile bootstrap interval over the cases."""
     x = np.asarray(values, dtype=float)
     rng = np.random.default_rng(seed)

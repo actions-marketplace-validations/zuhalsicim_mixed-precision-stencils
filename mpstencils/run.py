@@ -1,6 +1,6 @@
 """Run every case and variant from one config and write the results files.
 
-    python -m mpstencils.run --config configs/full.json            # results/ and the README tables
+    python -m mpstencils.run --config configs/full.json            # everything: results/ and the README tables
     python -m mpstencils.run --config configs/full.json --case advection   # one case only
     python -m mpstencils.run --config configs/smoke.json --results smoke-results --no-readme
 
@@ -256,6 +256,17 @@ def main(argv: list[str] | None = None) -> None:
             cases_file.write_text(json.dumps(raw) + "\n", encoding="utf-8", newline="\n")
             write(out_dir, "environment.json", env)
         write(out_dir, f"{name}.json", summary(config, raw))
+    if args.case == "all" and not args.summary_only:
+        # The float64 verification, and the gt4py check if gt4py is installed (else the committed file stays).
+        from . import verify
+
+        verify.main(["--results", str(out_dir)])
+        try:
+            from . import portability
+        except ImportError:
+            print("gt4py not installed: results/portability.json left as it is", flush=True)
+        else:
+            portability.main(["--backend", "embedded", "--results", str(out_dir)])
     if not args.no_readme:
         subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "make_tables.py"), "--results", str(out_dir)], check=True
