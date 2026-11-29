@@ -38,7 +38,7 @@ Stops a commit that contains a key, a token or a password. Before a commit it re
 
 ### Coverage in the run summary
 
-The tests run under coverage.py (`coverage run -m pytest`, with branch coverage), and `coverage report --format=markdown` writes the table into the run summary, so every run shows what the tests reach. Coverage counts the package `mpstencils/`; its command line (`run.py`) runs in the smoke step. The floor `fail_under = 60` in `pyproject.toml` fails the run when coverage drops: 62.9 % on 29 Nov 2026, rounded down to the multiple of 5 at least one point below, so that a small difference between Linux and Windows runs cannot fail it. Rejected: Codecov, a third-party app with a token; coverage comments on pull requests, which need a bot with write access; pytest-cov, a plugin for what one more command does.
+The tests run under coverage.py (`coverage run -m pytest`, with branch coverage), and `coverage report --format=markdown` writes the table into the run summary, so every run shows what the tests reach. Coverage counts the package `mpstencils/` in the test job, which has no gt4py: `portability.py` runs in the gt4py job and the command line (`run.py`) in the smoke step, so neither counts. The floor `fail_under = 50` in `pyproject.toml` fails the run when coverage drops: 51.7 % on 29 Nov 2026 with the packages of that job, rounded down to the multiple of 5 at least one point below, so that a small difference between Linux and Windows runs cannot fail it. Rejected: Codecov, a third-party app with a token; coverage comments on pull requests, which need a bot with write access; pytest-cov, a plugin for what one more command does.
 
 ### pip-audit
 
