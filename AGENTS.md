@@ -1,7 +1,7 @@
-# AGENTS.md
+# Working on this repository
 
-How to work on this repository, for people and coding agents alike. Why each tool
-and setting is there: [DECISIONS.md](DECISIONS.md).
+How to set it up, run the checks and make a change. Why each tool and setting is
+there: [DECISIONS.md](DECISIONS.md).
 
 ## Set up, test, lint
 
@@ -18,6 +18,14 @@ pre-commit run --all-files                           # every hook, as CI runs th
 
 With `pip install -r requirements-gt4py.txt`, `MPS_GT4PY_COMPILED=1 pytest -q tests/test_portability.py` also checks the compiled gt4py backend, as the `gt4py` job in CI does.
 
+## Layout
+
+- `mpstencils/`: `engine.py`, the precision variants and the time loop; the three cases `advection.py`, `diffusion.py` and `shallow_water.py`; `reference.py`, the exact answers; `portability.py`, the gt4py version; `run.py`, the command line.
+- `configs/`: `full.json`, the published run, and `smoke.json`.
+- `results/`: one file per case, the per-case values in `results/cases/`.
+- `scripts/`: `make_tables.py` writes the README tables, `recount.py` checks every README number, `msvc.bat` runs a command with the Visual Studio compiler that gt4py needs on Windows.
+- `tests/`: the tests.
+
 ## Rules for every change
 
 - Every number in the README comes from a file in `results/` or from the config. `scripts/make_tables.py` writes the tables and `scripts/recount.py` finds any number that does not; never type a number by hand.
@@ -25,4 +33,4 @@ With `pip install -r requirements-gt4py.txt`, `MPS_GT4PY_COMPILED=1 pytest -q te
 - No dead code: no unused functions, arguments, settings or commented-out code.
 - Comments say why, not what: no section banners, no emoji, no docstrings that repeat the signature, no marketing words.
 - A new dependency, tool, limit or threshold gets a short entry in DECISIONS.md: why, and which alternative was rejected.
-- Commits are authored as `Zuhal Karadavut <94466074+zuhalsicim@users.noreply.github.com>`, with no co-author and no "generated with" lines.
+- Commits are authored as `Zuhal Karadavut <94466074+zuhalsicim@users.noreply.github.com>`; a message says what changed and why, with no trailers.
