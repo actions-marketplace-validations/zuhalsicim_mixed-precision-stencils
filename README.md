@@ -1,5 +1,21 @@
 # mixed-precision-stencils
 
+[![ci](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml)
+
+<!-- answer:begin -->
+Where is float32 safe in a climate-model-style stencil, and what fixes it where it breaks? It breaks where a
+small increment is added to a large stored value. Diffusing 0.01 K on 288 K, 84.5 % of the float32 updates
+were rounded away entirely, and after 1000 steps the error was 386 % of the perturbation. Storing T - 288 K
+in float32 brings the error down to 0.325 % of the scheme's own discretisation error. Doing the step in
+float64 and storing the result in float32 does not help: it still lost 84.7 % of the updates. A tracer
+without a background is safe in float32. Every number in this file is recounted against
+[`results/`](results/) in [CI](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml),
+which also checks the one gt4py kernel against NumPy.
+
+To reproduce: `python -m mpstencils.run --config configs/full.json` reruns all three cases and rewrites the
+tables (CPU only; with 8 worker processes on a laptop: diffusion 51.8 s, advection 407 s, shallow water 245 s).
+<!-- answer:end -->
+
 **Kurz auf Deutsch.** Wo ist einfache Genauigkeit (float32) in einer Schablone, wie sie in Klimamodellen
 vorkommt, unbedenklich, wo bricht sie, und welche Mixed-Precision-Variante stellt das float64-Ergebnis
 wieder her? Drei Testfälle mit exakter Lösung: Advektion eines Tracers, Diffusion einer kleinen Störung
@@ -227,8 +243,11 @@ Cartesian grid, not a measurement of ICON or any other model.
 - **Portability.** Only gt4py's embedded backend ran, on Windows. It evaluates the field operator with
   NumPy arrays, so bit-for-bit agreement with the NumPy kernel shows that the gt4py program computes the
   same stencil in the same order; it does not test a compiled backend. Both compiled CPU backends failed
-  to build on this Windows machine (reasons in the table). The CI job that tests the compiled backend
-  on Linux is written but has not been run.
+  to build on this Windows machine (reasons in the table). On Linux, the gt4py job in CI builds the
+  compiled CPU backend (`gtfn_cpu`) and checks it against the NumPy kernel over a short run, to within two
+  float spacings per value in float64 and float32; it passed in
+  [this run](https://github.com/zuhalsicim/mixed-precision-stencils/actions/runs/46123842277). That job is
+  a pass/fail check; its differences and timings are not in `results/`.
 - **Timings are CPU timings** on one laptop core; no GPU was available, and nothing here is a statement
   about GPU performance.
 

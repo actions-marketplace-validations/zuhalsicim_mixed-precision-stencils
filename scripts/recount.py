@@ -10,6 +10,8 @@ Three checks:
    the median of a list, three significant digits).
 3. Every number in the prose outside the block (code blocks and the literature list excepted) is a
    setting of configs/full.json, a constant of the statistics, or a version the project pins.
+   The short answer at the top, between the answer markers, is held to check 2 instead: each of its
+   numbers must be found in results/*.json or the config.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import make_tables  # noqa: E402
 
 from mpstencils import stats  # noqa: E402
 
+ANSWER_BEGIN, ANSWER_END = "<!-- answer:begin -->", "<!-- answer:end -->"
 VERSION = re.compile(r"(?<![\w.])\d+(?:\.\d+){2,}(?![\w])")
 NUMBER = re.compile(r"(?<![\w.\-/])-?\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?(?![\w])")
 
@@ -123,6 +126,19 @@ def main() -> None:
         if normal(tok) not in allowed and tok not in allowed and not (normal(tok).isdigit() and int(normal(tok)) <= 4):
             problems.append(f"number in the results block not found in results/ or the config: {tok}")
 
+    # 2b. the answer at the top, held to the same standard as the block
+    answer = ""
+    if ANSWER_BEGIN in head:
+        before, rest_of_head = head.split(ANSWER_BEGIN, 1)
+        answer, after = rest_of_head.split(ANSWER_END, 1)
+        head = before + after
+    answer = re.sub(r"`[^`]*`", "", answer)
+    answer = re.sub(r"\]\([^)]*\)", "]", answer)  # link targets
+    answer_tokens = tokens(answer)
+    for tok in answer_tokens:
+        if normal(tok) not in allowed and tok not in allowed and not (normal(tok).isdigit() and int(normal(tok)) <= 4):
+            problems.append(f"number in the answer at the top not found in results/ or the config: {tok}")
+
     # 3. prose outside the block
     prose = head + tail
     prose = re.sub(r"```.*?```", "", prose, flags=re.S)
@@ -134,7 +150,10 @@ def main() -> None:
         if normal(tok) not in prose_ok and not (normal(tok).isdigit() and int(normal(tok)) <= 4):
             problems.append(f"number in the prose not found in the config or the pinned settings: {tok}")
 
-    print(f"checked {len(block_tokens)} numbers in the results block and {len(prose_tokens)} in the prose")
+    print(
+        f"checked {len(block_tokens)} numbers in the results block, {len(answer_tokens)} in the answer "
+        f"and {len(prose_tokens)} in the prose"
+    )
     if problems:
         print(f"{len(problems)} mismatch(es):")
         for p in problems:
