@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml)
 
+**Project page & proof:** [zuhalsicimkaradavut.com/projects/mixed-precision-stencils](https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/) · **GPU follow-up:** [warp-mixed-precision](https://github.com/zuhalsicim/warp-mixed-precision) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
+
 <!-- answer:begin -->
 Where is float32 safe in a climate-model-style stencil, and what fixes it where it breaks? It breaks where a
 small increment is added to a large stored value. Diffusing 0.01 K on 288 K, 84.5 % of the float32 updates

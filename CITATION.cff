@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use mixed-precision-stencils, please cite it as below."
+type: software
+title: "mixed-precision-stencils: reference-offset float32 accuracy in climate-style PDE stencils"
+abstract: >-
+  Measures silent float32 update loss (84.5 % of small tendency updates dropped around 288 K) in
+  climate-style advection, diffusion and shallow-water stencils in NumPy and gt4py, restoring
+  accuracy by storing temperature perturbations relative to a reference state.
+authors:
+  - family-names: Karadavut
+    given-names: Zuhal
+    alias: zuhalsicim
+    orcid: "https://orcid.org/0009-0008-0228-3282"
+repository-code: "https://github.com/zuhalsicim/mixed-precision-stencils"
+url: "https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/"
+license: MIT
+keywords:
+  - mixed-precision
+  - scientific-computing
+  - climate-modeling
+  - gt4py
+  - floating-point
