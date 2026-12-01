@@ -19,6 +19,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 # Compile in threads of this process (gt4py's default is a spawned process pool), so that the path fix in
 # use_forward_slashes_for_cmake below applies to the build. Must be set before gt4py is imported.
@@ -118,16 +119,16 @@ ATTEMPTS = {
 }
 
 
-def numpy_step(q: np.ndarray, dtype: np.dtype, nu: float, dx: float, dt: float) -> np.ndarray:
+def numpy_step(q: np.ndarray, dtype: np.dtype[Any], nu: float, dx: float, dt: float) -> np.ndarray:
     """The NumPy kernel of case 2, one Euler step, all in `dtype`."""
-    return q + dtype.type(dt) * diffusion.operator(dtype, nu, dx)(q)
+    return np.asarray(q + dtype.type(dt) * diffusion.operator(dtype, nu, dx)(q))
 
 
 def with_halo(q: np.ndarray) -> np.ndarray:
     return np.pad(q, 1, mode="wrap")
 
 
-def compare(backend: str, dtype: np.dtype, cfg: dict) -> dict:
+def compare(backend: str, dtype: np.dtype[Any], cfg: dict[str, Any]) -> dict[str, Any]:
     """Run both kernels side by side from the same start; compare after every step."""
     s = diffusion.setup(cfg)
     q0 = (s["background"] + s["perturbation"])[0].astype(dtype)  # (cases, n, n)

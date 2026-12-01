@@ -8,8 +8,10 @@ the size of the differences. Both are two-sided.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import stats as sps
 
 BOOTSTRAP_SEED = 12345
@@ -17,7 +19,9 @@ LEVEL = 0.95
 RESAMPLES = 10_000
 
 
-def median_ci(values, level: float = LEVEL, resamples: int = RESAMPLES, seed: int = BOOTSTRAP_SEED) -> dict:
+def median_ci(
+    values: ArrayLike, level: float = LEVEL, resamples: int = RESAMPLES, seed: int = BOOTSTRAP_SEED
+) -> dict[str, Any]:
     """Median and its percentile bootstrap interval over the cases."""
     x = np.asarray(values, dtype=float)
     rng = np.random.default_rng(seed)
@@ -33,21 +37,21 @@ def sign_test(smaller: int, larger: int) -> float:
     if tosses == 0:
         return 1.0
     k = min(smaller, larger)
-    one_side = sum(math.comb(tosses, i) for i in range(k + 1)) / 2**tosses
-    return min(1.0, 2 * one_side)
+    one_side = float(sum(math.comb(tosses, i) for i in range(k + 1)) / 2**tosses)
+    return min(1.0, 2.0 * one_side)
 
 
-def paired(a, b) -> dict:
+def paired(a: ArrayLike, b: ArrayLike) -> dict[str, Any]:
     """Compare errors a and b of two variants on the same cases (a is the candidate, b the baseline)."""
-    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
-    smaller, larger = int((a < b).sum()), int((a > b).sum())
-    ties = int(a.size - smaller - larger)
+    a_arr, b_arr = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    smaller, larger = int((a_arr < b_arr).sum()), int((a_arr > b_arr).sum())
+    ties = int(a_arr.size - smaller - larger)
     if smaller + larger == 0:
         wilcoxon_p = 1.0
     else:
-        wilcoxon_p = float(sps.wilcoxon(a, b, zero_method="wilcox", alternative="two-sided").pvalue)
+        wilcoxon_p = float(sps.wilcoxon(a_arr, b_arr, zero_method="wilcox", alternative="two-sided").pvalue)
     with np.errstate(divide="ignore", invalid="ignore"):
-        ratio = a / b
+        ratio = a_arr / b_arr
     ratio = ratio[np.isfinite(ratio)]
     return {
         "smaller": smaller,

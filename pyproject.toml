@@ -14,7 +14,19 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF"]
+ignore = [
+    "PLC0415",
+    "PLR0912",
+    "PLR0913",
+    "PLR0914",
+    "PLR0915",
+    "PLR0917",
+    "PLR2004",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 16
 
 [tool.typos.default]
 # The German summary of the README.
@@ -30,3 +42,47 @@ source = ["mpstencils"]
 # a small difference between Linux and Windows runs cannot fail it.
 # Raise it when tests are added; never lower it.
 fail_under = 50
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = ["scripts"]
+files = ["mpstencils", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["dace.*", "gridtools_cpp.*", "gt4py.*", "nanobind.*", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# gt4py field_operator / program DSL uses runtime Dimension objects inside type brackets.
+module = ["mpstencils.portability"]
+disable_error_code = ["valid-type", "misc", "untyped-decorator", "no-untyped-def"]
+
+[tool.vulture]
+paths = ["mpstencils", "scripts", "tests"]
+min_confidence = 80
+
+[tool.importlinter]
+root_packages = ["mpstencils"]
+
+[[tool.importlinter.contracts]]
+name = "Layered stencil solver, verification, and runner architecture"
+type = "layers"
+containers = ["mpstencils"]
+layers = [
+    "run",
+    "verify | portability",
+    "advection | diffusion | shallow_water | stats",
+    "reference",
+    "engine",
+]
+
+[[tool.importlinter.contracts]]
+name = "PDE test cases and statistical helpers stay mutually independent"
+type = "independence"
+modules = [
+    "mpstencils.advection",
+    "mpstencils.diffusion",
+    "mpstencils.shallow_water",
+    "mpstencils.stats",
+]

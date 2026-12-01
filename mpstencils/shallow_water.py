@@ -14,16 +14,18 @@ apart. The perturbation variant stores eta instead.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from scipy.linalg import expm
 
-from .engine import F64, VARIANTS, integrate
+from .engine import F64, VARIANTS, Operator, integrate
 from .reference import discrete_exact
 
 G = 9.81
 
 
-def operator(dtype: np.dtype, depth: float, coriolis: float, dx: float):
+def operator(dtype: np.dtype[Any], depth: float, coriolis: float, dx: float) -> Operator:
     neg_h_dx = dtype.type(-depth / dx)
     neg_g_dx = dtype.type(-G / dx)
     f = dtype.type(coriolis)
@@ -44,7 +46,7 @@ def operator(dtype: np.dtype, depth: float, coriolis: float, dx: float):
 
 def energy(q: np.ndarray, depth: float) -> np.ndarray:
     """Mean energy per unit area / density of a perturbation state (eta, u, v), one value per case."""
-    return 0.5 * (G * q[0] ** 2 + depth * (q[1] ** 2 + q[2] ** 2)).mean(axis=(-2, -1))
+    return np.asarray(0.5 * (G * q[0] ** 2 + depth * (q[1] ** 2 + q[2] ** 2)).mean(axis=(-2, -1)))
 
 
 def pde_exact(pert0: np.ndarray, t: float, depth: float, coriolis: float, length: float) -> np.ndarray:
@@ -63,10 +65,10 @@ def pde_exact(pert0: np.ndarray, t: float, depth: float, coriolis: float, length
     shift = np.stack([np.ones((n, n)), np.exp(1j * kx * dx / 2), np.exp(1j * ky * dx / 2)], axis=-1)
     qhat = np.moveaxis(np.fft.fft2(pert0), 0, -1) / shift  # values at the cell centres
     evolved = np.einsum("yxij,byxj->byxi", expm(t * sym), qhat) * shift
-    return np.fft.ifft2(np.moveaxis(evolved, -1, 0)).real
+    return np.asarray(np.fft.ifft2(np.moveaxis(evolved, -1, 0)).real)
 
 
-def setup(cfg: dict) -> dict:
+def setup(cfg: dict[str, Any]) -> dict[str, Any]:
     n, length = cfg["n"], cfg["length_m"]
     dx = length / n
     c = np.sqrt(G * cfg["depth_m"])
@@ -91,7 +93,7 @@ def setup(cfg: dict) -> dict:
     return {"dx": dx, "dt": dt, "background": background, "perturbation": pert[:, a:b]}
 
 
-def evaluate(cfg: dict, variant_name: str) -> dict:
+def evaluate(cfg: dict[str, Any], variant_name: str) -> dict[str, Any]:
     s = setup(cfg)
     depth, f = cfg["depth_m"], cfg["coriolis"]
     steps = sorted(set(cfg["save_at"]) | {0, cfg["steps"]})
@@ -110,7 +112,7 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     e_exact0 = energy(exact[0], depth)
     pert0 = run.states[0] - s["background"]
     e0, mean_depth0 = energy(pert0, depth), run.states[0][0].mean(axis=(-2, -1))
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out: dict[str, Any] = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
     out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         pert = run.states[n] - s["background"]

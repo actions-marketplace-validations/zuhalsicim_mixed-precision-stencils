@@ -20,6 +20,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -54,7 +55,7 @@ def normal(tok: str) -> str:
     return tok.replace(",", "")
 
 
-def leaves(obj, out: list) -> None:
+def leaves(obj: Any, out: list[float | str]) -> None:
     if isinstance(obj, dict):
         for v in obj.values():
             leaves(v, out)
@@ -75,7 +76,7 @@ def leaves(obj, out: list) -> None:
 
 
 def allowed_in_block(results: Path) -> set[str]:
-    values: list = []
+    values: list[float | str] = []
     for f in sorted(results.glob("*.json")):
         leaves(json.loads(f.read_text(encoding="utf-8")), values)
     leaves(json.loads((ROOT / "configs" / "full.json").read_text(encoding="utf-8")), values)
@@ -94,7 +95,7 @@ def allowed_in_block(results: Path) -> set[str]:
 
 def allowed_in_prose() -> set[str]:
     cfg = json.loads((ROOT / "configs" / "full.json").read_text(encoding="utf-8"))
-    values: list = []
+    values: list[float | str] = []
     leaves(cfg, values)
     out = {make_tables.g(v) for v in values if not isinstance(v, str)}
     out |= {make_tables.g(100 * cfg["restore_threshold"])}  # the 1 % test

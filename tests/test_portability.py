@@ -6,7 +6,9 @@ on the Windows machine of the results it could not build, see results/portabilit
 """
 
 import os
+from typing import Any
 
+import numpy as np
 import pytest
 
 pytest.importorskip("gt4py")
@@ -19,7 +21,7 @@ CFG = {"n": 16, "r": 0.1, "cases": 2, "modes": 6, "kmax": 3, "amplitude_k": 0.01
 
 
 @pytest.mark.parametrize("dtype", [F64, F32])
-def test_embedded_backend_matches_numpy_bit_for_bit(dtype):
+def test_embedded_backend_matches_numpy_bit_for_bit(dtype: np.dtype[Any]) -> None:
     r = portability.compare("embedded", dtype, CFG)
     assert r["max_change_from_start_k"] > 1e-4  # the kernel did change the field
     assert r["identical_share"] == 1.0, r
@@ -28,7 +30,7 @@ def test_embedded_backend_matches_numpy_bit_for_bit(dtype):
 
 @pytest.mark.skipif(os.environ.get("MPS_GT4PY_COMPILED") != "1", reason="compiled gt4py backend not requested")
 @pytest.mark.parametrize("dtype", [F64, F32])
-def test_compiled_backend_matches_numpy_to_rounding(dtype):
+def test_compiled_backend_matches_numpy_to_rounding(dtype: np.dtype[Any]) -> None:
     portability.use_forward_slashes_for_cmake()
     r = portability.compare("gtfn_cpu", dtype, CFG)
     assert r["max_change_from_start_k"] > 1e-4

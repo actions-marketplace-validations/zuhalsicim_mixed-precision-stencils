@@ -11,11 +11,12 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
-F32 = np.dtype(np.float32)
-F64 = np.dtype(np.float64)
+F32: np.dtype[Any] = np.dtype(np.float32)
+F64: np.dtype[Any] = np.dtype(np.float64)
 
 Operator = Callable[[np.ndarray], np.ndarray]
 
@@ -33,8 +34,8 @@ class Variant:
 
     name: str
     description: str
-    storage: np.dtype
-    compute: np.dtype
+    storage: np.dtype[Any]
+    compute: np.dtype[Any]
     perturbation: bool = False
     compensated: bool = False
 
@@ -52,30 +53,29 @@ VARIANTS: dict[str, Variant] = {
 }
 
 
-# --- time integrators in increment form -------------------------------------------------------------
-# Each returns dq for q[n+1] = q[n] + dq, computed entirely in the dtype of q (dt has that dtype too).
+# Each integrator returns dq for q[n+1] = q[n] + dq, computed entirely in the dtype of q.
 # For a linear operator L each is the polynomial P(dt L) whose coefficients are listed in POLYNOMIAL.
 
 
-def euler(op: Operator, q: np.ndarray, dt) -> np.ndarray:
-    return dt * op(q)
+def euler(op: Operator, q: np.ndarray, dt: Any) -> np.ndarray:
+    return np.asarray(dt * op(q))
 
 
-def ssp_rk3(op: Operator, q: np.ndarray, dt) -> np.ndarray:
+def ssp_rk3(op: Operator, q: np.ndarray, dt: Any) -> np.ndarray:
     """Three-stage, third-order strong-stability-preserving Runge-Kutta (Shu and Osher), increment form."""
     k1 = op(q)
     k2 = op(q + dt * k1)
     k3 = op(q + (dt / 4) * (k1 + k2))
-    return (dt / 6) * (k1 + k2 + 4 * k3)
+    return np.asarray((dt / 6) * (k1 + k2 + 4 * k3))
 
 
-def rk4(op: Operator, q: np.ndarray, dt) -> np.ndarray:
+def rk4(op: Operator, q: np.ndarray, dt: Any) -> np.ndarray:
     """Classical fourth-order Runge-Kutta, increment form."""
     k1 = op(q)
     k2 = op(q + (dt / 2) * k1)
     k3 = op(q + (dt / 2) * k2)
     k4 = op(q + dt * k3)
-    return (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
+    return np.asarray((dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4))
 
 
 METHODS = {"euler": euler, "ssp_rk3": ssp_rk3, "rk4": rk4}
@@ -96,7 +96,7 @@ class Run:
 
 
 def integrate(
-    operator: Callable[[np.dtype], Operator],
+    operator: Callable[[np.dtype[Any]], Operator],
     method: str,
     background: np.ndarray,
     perturbation: np.ndarray,

@@ -17,8 +17,10 @@ import platform
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import Any, Protocol
 
 import numpy as np
 import scipy
@@ -28,14 +30,24 @@ from .engine import VARIANTS
 from .stats import median_ci, paired
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = {"diffusion": diffusion, "advection": advection, "shallow_water": shallow_water}
 
 
-def job(case: str, cfg: dict, variant: str) -> dict:
+class _CaseModule(Protocol):
+    def evaluate(self, cfg: dict[str, Any], variant_name: str) -> dict[str, Any]: ...
+
+
+MODULES: dict[str, _CaseModule] = {
+    "diffusion": diffusion,
+    "advection": advection,
+    "shallow_water": shallow_water,
+}
+
+
+def job(case: str, cfg: dict[str, Any], variant: str) -> dict[str, Any]:
     return MODULES[case].evaluate(cfg, variant)
 
 
-def describe(key: str, vals):
+def describe(key: str, vals: Any) -> Any:
     """Median and interval over the cases; drifts by their size, with the signed median beside it."""
     if not isinstance(vals, list):
         return vals
@@ -45,9 +57,11 @@ def describe(key: str, vals):
     return median_ci(vals)
 
 
-def summarise(raw: dict[str, dict], main: str, yardstick: str, baseline: str, threshold: float) -> dict:
+def summarise(
+    raw: dict[str, dict[str, Any]], main: str, yardstick: str, baseline: str, threshold: float
+) -> dict[str, Any]:
     """Medians with intervals for every metric and step, and paired tests on the main metric."""
-    out: dict = {"variants": {}, "paired_vs_" + baseline: {}, "rounding_vs_discretisation": {}}
+    out: dict[str, Any] = {"variants": {}, "paired_vs_" + baseline: {}, "rounding_vs_discretisation": {}}
     for name, r in raw.items():
         out["variants"][name] = {
             "description": VARIANTS[name].description,
@@ -75,13 +89,14 @@ def summarise(raw: dict[str, dict], main: str, yardstick: str, baseline: str, th
     return out
 
 
-def environment() -> dict:
+def environment() -> dict[str, Any]:
     try:
         cpu = subprocess.run(
             ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor).Name"],
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         cpu = ""
@@ -95,9 +110,9 @@ def environment() -> dict:
     }
 
 
-def merge(parts: list[dict]) -> dict:
+def merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
     """Join the results of consecutive chunks of cases into one result, as if run in one batch."""
-    out = {k: parts[0][k] for k in ("variant",)}
+    out: dict[str, Any] = {k: parts[0][k] for k in ("variant",)}
     out["seconds"] = sum(p["seconds"] for p in parts)
     out["lost"], out["nonzero"] = sum(p["lost"] for p in parts), sum(p["nonzero"] for p in parts)
     out["lost_share"] = None if parts[0]["lost_share"] is None else out["lost"] / max(out["nonzero"], 1)
@@ -111,10 +126,13 @@ def merge(parts: list[dict]) -> dict:
     return out
 
 
-def run_jobs(jobs: list[tuple[str, str, dict, str]], workers: int, chunk: int) -> dict[str, dict[str, dict]]:
+JobSpec = tuple[str, str, dict[str, Any], str]
+
+
+def run_jobs(jobs: list[JobSpec], workers: int, chunk: int) -> dict[str, dict[str, dict[str, Any]]]:
     """jobs: (result key, module, cfg, variant). Each job runs in chunks of `chunk` cases, which keeps the
     arrays of one process small (the runs are limited by memory traffic). Returns raw[key][variant]."""
-    raw: dict[str, dict[str, dict]] = {}
+    raw: dict[str, dict[str, dict[str, Any]]] = {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = {
             (key, v): [
@@ -129,20 +147,20 @@ def run_jobs(jobs: list[tuple[str, str, dict, str]], workers: int, chunk: int) -
     return raw
 
 
-def write(out_dir: Path, name: str, obj: dict) -> None:
+def write(out_dir: Path, name: str, obj: dict[str, Any]) -> None:
     (out_dir / name).write_text(json.dumps(obj, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
-def diffusion_jobs(config: dict) -> list:
+def diffusion_jobs(config: dict[str, Any]) -> list[JobSpec]:
     d = config["diffusion"]
-    jobs = [("diffusion", "diffusion", d, v) for v in d["variants"]]
+    jobs: list[JobSpec] = [("diffusion", "diffusion", d, v) for v in d["variants"]]
     for amp in d["sweep"]["amplitudes_k"]:
         cfg = d | {"amplitude_k": amp, "cases": d["sweep"]["cases"]}
         jobs += [(f"diffusion-sweep:{amp}", "diffusion", cfg, v) for v in d["sweep"]["variants"]]
     return jobs
 
 
-def advection_jobs(config: dict) -> list:
+def advection_jobs(config: dict[str, Any]) -> list[JobSpec]:
     a = config["advection"]
     return [
         (f"advection:{label}", "advection", a | {"background": bg}, v)
@@ -151,12 +169,12 @@ def advection_jobs(config: dict) -> list:
     ]
 
 
-def shallow_water_jobs(config: dict) -> list:
+def shallow_water_jobs(config: dict[str, Any]) -> list[JobSpec]:
     w = config["shallow_water"]
     return [("shallow_water", "shallow_water", w, v) for v in w["variants"]]
 
 
-def summarise_diffusion(config: dict, raw: dict) -> dict:
+def summarise_diffusion(config: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Case 2: diffusion, and the amplitude sweep."""
     d = config["diffusion"]
     final = str(d["steps"])
@@ -176,7 +194,7 @@ def summarise_diffusion(config: dict, raw: dict) -> dict:
     return diff
 
 
-def summarise_advection(config: dict, raw: dict) -> dict:
+def summarise_advection(config: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Case 1: advection, a pure tracer and the same bump on a 288 K background."""
     a = config["advection"]
     return {
@@ -194,23 +212,23 @@ def summarise_advection(config: dict, raw: dict) -> dict:
     }
 
 
-def summarise_shallow_water(config: dict, raw: dict) -> dict:
+def summarise_shallow_water(config: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Case 3: linear shallow water. Besides the error, energy: does rounding change E by more than the
     scheme's own (RK4) damping? The criterion is the same 1 % as for the error."""
-    w, raw = config["shallow_water"], raw["shallow_water"]
+    w, sw_raw = config["shallow_water"], raw["shallow_water"]
     threshold = config["restore_threshold"]
-    sw = summarise(raw, "error_energy_norm", "discretisation_error_energy_norm", "f32", threshold)
+    sw = summarise(sw_raw, "error_energy_norm", "discretisation_error_energy_norm", "f32", threshold)
     final = sw["final_step"]
-    base = raw["f32"]["steps"][final]
+    base = sw_raw["f32"]["steps"][final]
     sw["paired_energy_drift_vs_f32"] = {
         name: paired(
             np.abs(r["steps"][final]["energy_drift_beyond_scheme"]), np.abs(base["energy_drift_beyond_scheme"])
         )
-        for name, r in raw.items()
+        for name, r in sw_raw.items()
         if name != "f32"
     }
     sw["energy_drift_vs_scheme_damping"] = {}
-    for name, r in raw.items():
+    for name, r in sw_raw.items():
         m = r["steps"][final]
         ratio = np.abs(m["energy_drift_beyond_scheme"]) / np.abs(m["scheme_energy_drift"])
         ci = median_ci(ratio)
@@ -220,7 +238,9 @@ def summarise_shallow_water(config: dict, raw: dict) -> dict:
     return sw
 
 
-CASES = {
+CASES: dict[
+    str, tuple[Callable[[dict[str, Any]], list[JobSpec]], Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]]
+] = {
     "diffusion": (diffusion_jobs, summarise_diffusion),
     "advection": (advection_jobs, summarise_advection),
     "shallow_water": (shallow_water_jobs, summarise_shallow_water),

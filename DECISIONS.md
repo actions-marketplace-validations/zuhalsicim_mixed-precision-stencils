@@ -2,6 +2,20 @@
 
 Each entry: what was chosen, why, and what was rejected.
 
+## Numerical Precision and Scheme Architecture
+
+### Increment-form Runge-Kutta integrators (`mpstencils/engine.py`)
+
+Forward Euler, three-stage SSP-RK3, and classical RK4 are all written in increment form `q_{n+1} = q_n + dq` rather than stage-combination form (`q_2 = 3/4 q_0 + 1/4 (q_1 + dt L q_1)`). In increment form, tendencies and stage perturbations meet the large background state (`288 K` or `1000 m`) at a single final addition site, isolating storage swamping (`lost_share`) from intermediate arithmetic precision and allowing Kahan compensation (`f32-kahan`) and reference-state subtraction (`f32-perturbation`) to plug into one shared loop.
+
+### Why `f32-state-f64-step` is worse than `all-f32` on advection over 288 K
+
+In `advection.operator`, the third-order upwind face reconstruction evaluates `(7(q_i + q_{i+1}) - (q_{i-1} + q_{i+2})) / 12` on the total field `q = 288 + q'`. In `all-f32`, `7 * (q_i + q_{i+1}) ~ 4032` rounds at spacing `2^-11 = 4.88e-4 K` before east and west face fluxes are differenced; that zero-mean stencil rounding noise acts as quasi-random dithering across the `2^-15 = 3.05e-5 K` storage deadzone on gentle bump flanks. By contrast, `f32-state-f64-step` computes the smooth `f64` flux divergence of the quantised `f32` staircase and deterministically rounds every small update below `1.53e-5 K` back to zero on the leading and trailing tails, producing `1.88x` larger RMS error than `all-f32` (`198 / 200` cases). Only storing the perturbation (`f32-perturbation`), keeping a `float64` state (`f64-state-f32-tend`), or carrying the rounding residual (`f32-kahan`) eliminates the storage deadzone.
+
+### Exact discrete Fourier symbol `P(dt L(k))^n` as the reference (`mpstencils/reference.py`)
+
+All three linear constant-coefficient operators on a doubly periodic grid diagonalise across Fourier wavenumbers into small per-mode matrices (`1 x 1` for advection and diffusion, `3 x 3` for the Arakawa C-grid shallow-water system). Raising the one-step stability polynomial `P(dt L(k))` to the `n`-th power yields the exact discrete solution free of cumulative time-stepping roundoff, separating rounding error from spatial/temporal discretisation error even for `f64` itself and isolating RK4's intrinsic wave damping from rounding-induced energy drift.
+
 ## Checks and CI
 
 ### pre-commit runs the checks
@@ -16,9 +30,9 @@ One file, `.pre-commit-config.yaml`, lists every check with a pinned version. Th
 
 One fast tool for lint, import order and formatting. It used to run as a step of the test job; now it runs once, in the pre-commit job, at the same version (0.17.6) as in `requirements-dev.txt`. Rejected: flake8, isort and black, three tools for what ruff does alone.
 
-### No type checker yet
+### mypy --strict, vulture and import-linter
 
-On 29 Nov 2026 `mypy --strict` reported 147 errors in 14 of 16 files. 109 of them are missing type annotations (`no-untyped-def`, `no-untyped-call`, `type-arg`); the other 38 need reading one by one. Adding the annotations touches most functions, so it is a change of its own, reviewed on its own, not a lint fix. Until then mypy is not a hook.
+`mypy --strict`, `vulture` and `import-linter` run in the `test` job of `.github/workflows/ci.yml` over `mpstencils/`, `scripts/` and `tests/`. Two `import-linter` contracts enforce the five-layer package hierarchy and keep the three PDE test cases (`advection`, `diffusion`, `shallow_water`) and `stats` mutually independent.
 
 ### typos
 

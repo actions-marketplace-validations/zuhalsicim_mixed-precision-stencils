@@ -13,25 +13,29 @@ accurate; the information is lost at the one addition that writes it back into t
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
-from .engine import F32, F64, VARIANTS, integrate
+from .engine import F32, F64, VARIANTS, Operator, integrate
 from .reference import discrete_exact
 
 
-def operator(dtype: np.dtype, nu: float, dx: float):
+def operator(dtype: np.dtype[Any], nu: float, dx: float) -> Operator:
     c = dtype.type(nu / dx**2)
 
     def op(q: np.ndarray) -> np.ndarray:
         fx = np.roll(q, -1, axis=-1) - q  # difference across the east face of each cell
         fy = np.roll(q, -1, axis=-2) - q  # ... and across the north face
-        return c * ((fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2)))
+        return np.asarray(c * ((fx - np.roll(fx, 1, axis=-1)) + (fy - np.roll(fy, 1, axis=-2))))
 
     return op
 
 
-def random_modes(rng: np.random.Generator, cases: int, modes: int, kmax: int, rms: float):
-    """Integer wavenumbers 1 <= max(|kx|, |ky|) <= kmax, random phases, scaled to the given RMS."""
+def random_modes(
+    rng: np.random.Generator, cases: int, modes: int, kmax: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Integer wavenumbers 1 <= max(|kx|, |ky|) <= kmax, random phases."""
     k = rng.integers(-kmax, kmax + 1, size=(cases, modes, 2))
     zero = (k == 0).all(axis=-1)
     while zero.any():  # no constant mode: the background is the mean
@@ -42,29 +46,38 @@ def random_modes(rng: np.random.Generator, cases: int, modes: int, kmax: int, rm
     return k, amp, phase
 
 
-def pde_exact(x, y, k, amp, phase, nu, t, rms):
-    """Exact solution of dT/dt = nu * laplacian(T) for the modes, scaled so that its RMS at t = 0 is `rms`."""
+def pde_exact(
+    x: np.ndarray,
+    y: np.ndarray,
+    k: np.ndarray,
+    amp: np.ndarray,
+    phase: np.ndarray,
+    nu: float,
+    t: float,
+    rms_target: float,
+) -> np.ndarray:
+    """Exact solution of dT/dt = nu * laplacian(T) for the modes, scaled so that its RMS at t = 0 is `rms_target`."""
 
-    def field(time):
+    def field(time: float) -> np.ndarray:
         kx = k[..., 0][:, :, None, None]
         ky = k[..., 1][:, :, None, None]
         decay = np.exp(-nu * (kx**2 + ky**2) * time)
         f = amp[:, :, None, None] * decay * np.cos(kx * x + ky * y + phase[:, :, None, None])
-        return f.sum(axis=1)
+        return np.asarray(f.sum(axis=1))
 
     f0 = field(0.0)
-    scale = rms / np.sqrt((f0**2).mean(axis=(-2, -1), keepdims=True))
-    return scale * field(t)
+    scale = rms_target / np.sqrt((f0**2).mean(axis=(-2, -1), keepdims=True))
+    return np.asarray(scale * field(t))
 
 
-def setup(cfg: dict) -> dict:
+def setup(cfg: dict[str, Any]) -> dict[str, Any]:
     n, r, nu = cfg["n"], cfg["r"], 1.0
     dx = 2 * np.pi / n
     dt = r * dx**2 / nu
     x = np.arange(n) * dx
     xx, yy = np.meshgrid(x, x)
     rng = np.random.default_rng(cfg["seed"])
-    k, amp, phase = random_modes(rng, cfg["cases"], cfg["modes"], cfg["kmax"], cfg["amplitude_k"])
+    k, amp, phase = random_modes(rng, cfg["cases"], cfg["modes"], cfg["kmax"])
     a, b = cfg.get("subset", (0, cfg["cases"]))  # a slice of the cases; all are drawn first
     k, amp, phase = k[a:b], amp[a:b], phase[a:b]
     pert0 = pde_exact(xx, yy, k, amp, phase, nu, 0.0, cfg["amplitude_k"])[None]
@@ -80,10 +93,10 @@ def setup(cfg: dict) -> dict:
 
 
 def rms(a: np.ndarray) -> np.ndarray:
-    return np.sqrt((a**2).mean(axis=(0, -2, -1)))
+    return np.asarray(np.sqrt((a**2).mean(axis=(0, -2, -1))))
 
 
-def evaluate(cfg: dict, variant_name: str) -> dict:
+def evaluate(cfg: dict[str, Any], variant_name: str) -> dict[str, Any]:
     """Run one variant on all initial conditions; return per-case errors at every saved step."""
     s = setup(cfg)
     steps = sorted(set(cfg["save_at"]) | {0, cfg["steps"]})
@@ -102,7 +115,7 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     k, amp, phase = s["modes"]
     xx, yy = s["grid"]
     bg = cfg["background_k"]
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out: dict[str, Any] = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
     out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         size = rms(exact[n])
@@ -120,7 +133,7 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     return out
 
 
-def first_step_increments(cfg: dict) -> dict:
+def first_step_increments(cfg: dict[str, Any]) -> dict[str, Any]:
     """Share of grid points whose first-step increment (float64) is below half the float32 spacing at T."""
     s = setup(cfg)
     q = s["background"] + s["perturbation"]

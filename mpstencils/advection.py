@@ -15,28 +15,30 @@ Gauss-Legendre per direction (the bump is a product of one-dimensional factors).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
-from .engine import F64, VARIANTS, integrate
+from .engine import F64, VARIANTS, Operator, integrate
 from .reference import discrete_exact
 
 GAUSS_X, GAUSS_W = np.polynomial.legendre.leggauss(5)
 
 
-def operator(dtype: np.dtype, u: np.ndarray, v: np.ndarray, dx: float):
+def operator(dtype: np.dtype[Any], u: np.ndarray, v: np.ndarray, dx: float) -> Operator:
     """u, v: wind per initial condition, shape (cases, 1, 1)."""
     uc, vc = u.astype(dtype), v.astype(dtype)
     su, sv = np.abs(uc), np.abs(vc)
     inv_dx = dtype.type(1 / dx)
 
-    def flux(q, vel, speed, axis):
+    def flux(q: np.ndarray, vel: np.ndarray, speed: np.ndarray, axis: int) -> np.ndarray:
         qp1, qm1, qp2 = np.roll(q, -1, axis), np.roll(q, 1, axis), np.roll(q, -2, axis)
-        return vel * (7 * (q + qp1) - (qm1 + qp2)) / 12 - speed * (3 * (qp1 - q) - (qp2 - qm1)) / 12
+        return np.asarray(vel * (7 * (q + qp1) - (qm1 + qp2)) / 12 - speed * (3 * (qp1 - q) - (qp2 - qm1)) / 12)
 
     def op(q: np.ndarray) -> np.ndarray:
         fx = flux(q, uc, su, -1)  # through the east face of each cell
         fy = flux(q, vc, sv, -2)  # through the north face
-        return -inv_dx * ((fx - np.roll(fx, 1, -1)) + (fy - np.roll(fy, 1, -2)))
+        return np.asarray(-inv_dx * ((fx - np.roll(fx, 1, -1)) + (fy - np.roll(fy, 1, -2))))
 
     return op
 
@@ -47,15 +49,15 @@ def bump_1d_average(centre: np.ndarray, kappa: np.ndarray, n: int) -> np.ndarray
     left = np.arange(n) * dx
     pts = left[:, None] + dx * (GAUSS_X + 1) / 2  # (n, 5)
     vals = np.exp(kappa[:, None, None] * (np.cos(2 * np.pi * (pts[None] - centre[:, None, None])) - 1))
-    return (vals * GAUSS_W).sum(axis=-1) / 2
+    return np.asarray((vals * GAUSS_W).sum(axis=-1) / 2)
 
 
-def bump_average(x0, y0, kappa, n):
+def bump_average(x0: np.ndarray, y0: np.ndarray, kappa: np.ndarray, n: int) -> np.ndarray:
     """Cell averages of the separable bump, shape (1, cases, n, n) with y along axis -2."""
-    return (bump_1d_average(y0, kappa, n)[:, :, None] * bump_1d_average(x0, kappa, n)[:, None, :])[None]
+    return np.asarray((bump_1d_average(y0, kappa, n)[:, :, None] * bump_1d_average(x0, kappa, n)[:, None, :])[None])
 
 
-def setup(cfg: dict) -> dict:
+def setup(cfg: dict[str, Any]) -> dict[str, Any]:
     n = cfg["n"]
     dx = 1 / n
     rng = np.random.default_rng(cfg["seed"])
@@ -79,10 +81,10 @@ def setup(cfg: dict) -> dict:
 
 
 def rms(a: np.ndarray) -> np.ndarray:
-    return np.sqrt((a**2).mean(axis=(0, -2, -1)))
+    return np.asarray(np.sqrt((a**2).mean(axis=(0, -2, -1))))
 
 
-def evaluate(cfg: dict, variant_name: str) -> dict:
+def evaluate(cfg: dict[str, Any], variant_name: str) -> dict[str, Any]:
     s = setup(cfg)
     u, v = s["wind"]
     x0, y0, kappa = s["bump"]
@@ -103,7 +105,7 @@ def evaluate(cfg: dict, variant_name: str) -> dict:
     bg, amp = cfg["background"], cfg["amplitude"]
     bump_mass = s["perturbation"].sum(axis=(0, -2, -1))
     mass0 = (run.states[0] - bg).sum(axis=(0, -2, -1))
-    out: dict = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
+    out: dict[str, Any] = {"variant": variant_name, "seconds": run.seconds, "lost_share": run.lost_share}
     out |= {"lost": run.lost, "nonzero": run.nonzero, "cases": s["perturbation"].shape[1], "steps": {}}
     for n in steps:
         t = n * s["dt"]

@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -28,8 +30,9 @@ LABEL = {
 }
 
 
-def load(results: Path, name: str):
-    return json.loads((results / name).read_text(encoding="utf-8"))
+def load(results: Path, name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((results / name).read_text(encoding="utf-8"))
+    return data
 
 
 def num(x: float) -> str:
@@ -56,7 +59,7 @@ def pct(x: float) -> str:
     return f"{num(100 * x)} %"
 
 
-def ci(d: dict, fmt=num) -> str:
+def ci(d: dict[str, Any], fmt: Callable[[float], str] = num) -> str:
     return f"{fmt(d['median'])} [{fmt(d['low'])}, {fmt(d['high'])}]"
 
 
@@ -64,7 +67,7 @@ def pval(p: float) -> str:
     return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
 
 
-def vs(p: dict | None) -> str:
+def vs(p: dict[str, Any] | None) -> str:
     if p is None:
         return "baseline"
     n = p["smaller"] + p["larger"] + p["ties"]

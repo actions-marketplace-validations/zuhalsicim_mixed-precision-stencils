@@ -10,6 +10,7 @@ python -m venv .venv && . .venv/bin/activate         # Python 3.12
 pip install -r requirements-dev.txt
 pip install pre-commit==4.7.0 && pre-commit install  # hooks run before every commit
 pytest -q                                            # the gt4py tests skip without gt4py
+mypy && vulture && lint-imports                      # strict types, dead code, module boundaries
 coverage run -m pytest -q && coverage report         # with coverage, as in CI
 python scripts/make_tables.py --check                # the README tables match results/
 python scripts/recount.py                            # every README number is in results/ or the config

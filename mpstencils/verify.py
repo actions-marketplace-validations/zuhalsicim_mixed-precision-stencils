@@ -16,12 +16,27 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from . import advection, diffusion, shallow_water
 from .engine import F64, VARIANTS, integrate
+
+
+def _advection_factory(u: np.ndarray, v: np.ndarray, dx: float) -> Any:
+    return lambda dtype: advection.operator(dtype, u, v, dx)
+
+
+def _diffusion_factory(dx: float) -> Any:
+    return lambda dtype: diffusion.operator(dtype, 1.0, dx)
+
+
+def _sw_factory(dx: float) -> Any:
+    return lambda dtype: shallow_water.operator(dtype, 1000.0, 1e-4, dx)
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,7 +45,7 @@ def orders(errors: list[float]) -> list[float | None]:
     return [None] + [float(np.log2(a / b)) for a, b in itertools.pairwise(errors)]
 
 
-def advection_convergence(grids=(16, 32, 64, 128, 256), t_end: float = 0.5) -> dict:
+def advection_convergence(grids: Sequence[int] = (16, 32, 64, 128, 256), t_end: float = 0.5) -> dict[str, Any]:
     """One bump, wind at 30 degrees, to t_end at Courant number 0.4 (dt adjusted to land on t_end)."""
     x0, y0, kappa = np.array([0.3]), np.array([0.6]), np.array([2.0])
     u = np.array([np.cos(np.pi / 6)])[:, None, None]
@@ -42,7 +57,7 @@ def advection_convergence(grids=(16, 32, 64, 128, 256), t_end: float = 0.5) -> d
         dt = t_end / steps
         q0 = advection.bump_average(x0, y0, kappa, n)
         run = integrate(
-            lambda dtype, dx=dx: advection.operator(dtype, u, v, dx),
+            _advection_factory(u, v, dx),
             "ssp_rk3",
             np.zeros((1, 1, 1, 1)),
             q0,
@@ -56,9 +71,11 @@ def advection_convergence(grids=(16, 32, 64, 128, 256), t_end: float = 0.5) -> d
     return {"grids": list(grids), "t_end": t_end, "rms_error": errors, "order": orders(errors), "theory": 3}
 
 
-def diffusion_convergence(grids=(16, 32, 64, 128), t_end: float = 0.25, r: float = 0.1) -> dict:
+def diffusion_convergence(
+    grids: Sequence[int] = (16, 32, 64, 128), t_end: float = 0.25, r: float = 0.1
+) -> dict[str, Any]:
     rng = np.random.default_rng(7)
-    k, amp, phase = diffusion.random_modes(rng, 1, 4, 3, 1.0)
+    k, amp, phase = diffusion.random_modes(rng, 1, 4, 3)
     errors = []
     for n in grids:
         dx = 2 * np.pi / n
@@ -68,7 +85,7 @@ def diffusion_convergence(grids=(16, 32, 64, 128), t_end: float = 0.25, r: float
         xx, yy = np.meshgrid(x, x)
         q0 = diffusion.pde_exact(xx, yy, k, amp, phase, 1.0, 0.0, 1.0)[None]
         run = integrate(
-            lambda dtype, dx=dx: diffusion.operator(dtype, 1.0, dx),
+            _diffusion_factory(dx),
             "euler",
             np.zeros((1, 1, 1, 1)),
             q0,
@@ -82,7 +99,7 @@ def diffusion_convergence(grids=(16, 32, 64, 128), t_end: float = 0.25, r: float
     return {"grids": list(grids), "t_end": t_end, "r": r, "rms_error": errors, "order": orders(errors), "theory": 2}
 
 
-def shallow_water_convergence(grids=(16, 32, 64, 128), t_end: float = 2.0e4) -> dict:
+def shallow_water_convergence(grids: Sequence[int] = (16, 32, 64, 128), t_end: float = 2.0e4) -> dict[str, Any]:
     """Random gravity-wave field against the exact solution of the continuous equations, energy norm."""
     errors = []
     for n in grids:
@@ -91,10 +108,11 @@ def shallow_water_convergence(grids=(16, 32, 64, 128), t_end: float = 2.0e4) -> 
             "cases": 1, "modes": 4, "kmax": 2, "eta_rms_m": 1.0, "seed": 11,
         }  # fmt: skip
         s = shallow_water.setup(cfg)
+        step_dx = float(s["dx"])
         steps = int(np.ceil(t_end / s["dt"]))
         dt = t_end / steps
         run = integrate(
-            lambda dtype, dx=s["dx"]: shallow_water.operator(dtype, 1000.0, 1e-4, dx),
+            _sw_factory(step_dx),
             "rk4",
             s["background"],
             s["perturbation"],
@@ -110,9 +128,9 @@ def shallow_water_convergence(grids=(16, 32, 64, 128), t_end: float = 2.0e4) -> 
     return {"grids": list(grids), "t_end_s": t_end, "energy_norm_error": errors, "order": orders(errors), "theory": 2}
 
 
-def conservation() -> dict:
+def conservation() -> dict[str, float]:
     """Totals the schemes conserve in exact arithmetic, after long float64 runs."""
-    out = {}
+    out: dict[str, float] = {}
     a = {"n": 64, "cases": 8, "kappa": [3.0, 6.0], "speed": 1.0, "courant": 0.4, "background": 288.0,
          "amplitude": 1.0, "seed": 5}  # fmt: skip
     s = advection.setup(a)
