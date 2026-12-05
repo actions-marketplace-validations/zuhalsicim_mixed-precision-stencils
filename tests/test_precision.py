@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """The float32 effects the study is about, reproduced on small cases, and the variants' mechanics."""
 
 from typing import Any

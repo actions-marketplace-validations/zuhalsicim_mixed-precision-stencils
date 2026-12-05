@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Run every case and variant from one config and write the results files.
 
     python -m mpstencils.run --config configs/full.json            # everything: results/ and the README tables

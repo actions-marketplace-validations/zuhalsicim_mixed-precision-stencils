@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Case 2: horizontal diffusion of a small perturbation on a large background state.
 
 T = 288 K + a smooth random perturbation of 0.01 K (RMS), on a doubly periodic square of side 2 pi.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Statistics over the random initial conditions: medians with bootstrap intervals, and paired tests.
 
 Every variant runs on the same initial conditions, so two variants are compared case by case:

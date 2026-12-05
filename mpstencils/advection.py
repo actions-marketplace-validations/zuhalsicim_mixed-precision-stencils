@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Case 1: a smooth tracer bump carried by a constant wind around a doubly periodic unit square.
 
 Finite volumes: the state is the cell average. Face values come from the third-order upwind-biased

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """The diffusion step of case 2 written once more, in gt4py, and checked against the NumPy kernel.
 
     python -m mpstencils.portability --backend embedded --backend gtfn_cpu   # writes results/portability.json

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Mixed precision in climate-model-type stencils: three cases with exact answers."""
 
 import os

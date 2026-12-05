@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Case 3: linear shallow-water gravity waves on a doubly periodic f-plane.
 
     dh/dt = -H (du/dx + dv/dy),   du/dt = -g dh/dx + f v,   dv/dt = -g dh/dy - f u

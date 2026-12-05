@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """The exact solution of the discrete scheme, computed per Fourier mode.
 
 All three cases are linear with constant coefficients on a doubly periodic grid, so the spatial operator

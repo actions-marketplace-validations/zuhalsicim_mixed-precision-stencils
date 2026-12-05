@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """The gt4py version of the diffusion kernel against the NumPy one.
 
 The embedded backend runs everywhere gt4py installs. The compiled CPU backend (gtfn_cpu) needs a C++

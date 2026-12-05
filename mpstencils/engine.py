@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Precision variants and the time loop that all three cases share.
 
 A state is a float64 array of shape (fields, cases, ny, nx): one or more prognostic fields, many random
