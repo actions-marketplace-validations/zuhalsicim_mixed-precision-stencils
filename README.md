@@ -314,4 +314,8 @@ tests the kernel on the embedded and the compiled CPU backend.
 5. `mpstencils/stats.py` and `mpstencils/run.py`: statistics and the order in which it all runs.
 6. `mpstencils/portability.py`: the same diffusion step in gt4py.
 
+## Formal verification (Lean 4)
+
+The half-ULP `float32` stagnation deadzone (including the `288 K` offset witness), `(base, delta)` shifted-perturbation preservation, and iterative defect-correction contraction are machine-checked constructively in [`Finitum/Precision.lean`](https://github.com/Scientia-finita/proofs/blob/main/Finitum/Precision.lean) (0 `sorry`, 0 `Classical.choice`).
+
 MIT licence.
