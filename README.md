@@ -1,6 +1,25 @@
 # mixed-precision-stencils
 
-[![ci](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml)
+<p align="left">
+  <a href="https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml">
+    <img src="https://github.com/zuhalsicim/mixed-precision-stencils/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  <a href="https://colab.research.google.com/github/zuhalsicim/mixed-precision-stencils/blob/main/notebooks/quickstart.ipynb">
+    <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab" />
+  </a>
+  <a href="https://github.com/zuhalsicim/warp-mixed-precision">
+    <img src="https://img.shields.io/badge/GPU_Follow_Up-NVIDIA_Warp-brightgreen" alt="GPU Follow Up" />
+  </a>
+  <a href="https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/">
+    <img src="https://img.shields.io/badge/Project-Proof_Page-blue" alt="Project Page" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/">
+    <img src="https://zuhalsicimkaradavut.com/thumbs/mixed-precision-stencils.webp" alt="Mixed precision climate stencil rounding failure and perturbation storage fix" />
+  </a>
+</p>
 
 **Project page & proof:** [zuhalsicimkaradavut.com/projects/mixed-precision-stencils](https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/) · **GPU follow-up:** [warp-mixed-precision](https://github.com/zuhalsicim/warp-mixed-precision) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
 
