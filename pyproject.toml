@@ -1,6 +1,6 @@
 [project]
 name = "mixed-precision-stencils"
-version = "1.0.0"
+version = "1.0.1"
 description = "Where single precision is safe in climate-model-type stencils, where it breaks, and which mixed-precision fix restores the double-precision answer."
 requires-python = ">=3.12"
 license = { text = "MIT" }
