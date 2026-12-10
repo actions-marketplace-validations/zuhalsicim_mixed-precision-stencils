@@ -399,7 +399,7 @@ tests the kernel on the embedded and the compiled CPU backend.
 
 The half-ULP `float32` stagnation deadzone (including the `288 K` offset witness), `(base, delta)` shifted-perturbation preservation, and iterative defect-correction contraction are machine-checked constructively in [`Finitum/Precision.lean`](https://github.com/Scientia-finita/proofs/blob/main/Finitum/Precision.lean) (0 `sorry`, 0 `Classical.choice`).
 
-MIT licence.
+Apache-2.0 license. See [LICENSE](LICENSE).
 
 ## Related Verification & Scientific Computing Suites
 
