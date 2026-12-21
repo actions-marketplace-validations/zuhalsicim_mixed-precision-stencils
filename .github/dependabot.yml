@@ -26,6 +26,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Pinned to match the measured portability results in results/portability.json and README prose.
+      - dependency-name: "gt4py"
     groups:
       python:
         patterns: ["*"]
