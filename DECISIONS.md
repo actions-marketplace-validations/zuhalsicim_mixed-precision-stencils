@@ -77,3 +77,7 @@ GitHub's code scanning for the Python code: injection, path traversal, unsafe de
 ### CONTRIBUTING.md
 
 The contributor guide (setup, checks, layout, rules for every change) is `CONTRIBUTING.md`, the file GitHub links when someone opens an issue or a pull request. Rejected: rules spread over the README, where nobody looks for them before a change.
+
+### Enforced SPDX headers and runnable examples (`scripts/check_spdx.py`, `examples/`)
+
+`scripts/check_spdx.py` verifies in CI that every Python file under `mpstencils/`, `tests/`, `examples/`, and `scripts/` carries the 2-line Apache-2.0 SPDX header alongside `LICENSE` and `NOTICE`. `examples/01_quickstart.py` and `examples/02_custom_array_audit.py` run on every push in CI so usage snippets cannot drift from the package API. Rejected: unexecuted prose snippets and manual header spot-checks.

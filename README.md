@@ -9,7 +9,7 @@ Diffusing a 0.01 K perturbation on a 288 K background in float32 rounds away 84.
   </a>
 </p>
 
-**Interactive browser demo:** [Float32 Underflow Microscope](https://zuhalsicimkaradavut.com/float32/) · **Project page & proof:** [zuhalsicimkaradavut.com/projects/mixed-precision-stencils](https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/) · **GPU follow-up:** [warp-mixed-precision](https://github.com/zuhalsicim/warp-mixed-precision) · **Author:** [Zuhal Karadavut](https://zuhalsicimkaradavut.com)
+**Interactive browser demo:** [Float32 Underflow Microscope](https://zuhalsicimkaradavut.com/float32/) · **Visual trace lab:** [PhysDeck (`v1.2.0`)](https://zuhalsicimkaradavut.com/physdeck/) · **Project page & proof:** [zuhalsicimkaradavut.com/projects/mixed-precision-stencils](https://zuhalsicimkaradavut.com/projects/mixed-precision-stencils/) · **GPU follow-up:** [warp-mixed-precision](https://github.com/zuhalsicim/warp-mixed-precision) · **Author:** [Zuhal Karadavut](https://zuhalsicimkaradavut.com)
 
 ```bash
 pip install -r requirements-dev.txt
@@ -50,6 +50,33 @@ unten erzeugt `scripts/make_tables.py` aus den Dateien in `results/`. Läuft auf
 </details>
 
 ---
+
+## Where teams use this
+
+- **Weather and climate dynamical-core GPU porting:** Check each prognostic variable (`288 K` temperature, `1000 m` fluid depth, zero-background tracers) before casting state storage to `float32`, identifying where shifted perturbation storage `T - T_0` restores `float64` accuracy without `float64` memory bandwidth.
+- **CFD and ocean finite-volume tendency accumulation:** Separate spatial stencil arithmetic from the state update `q + dq`, showing why `float64` tendency evaluation still stalls when rounded back into an unshifted `float32` state array.
+- **Neural PDE rollout and hybrid solver pipelines:** Audit autoregressive surrogate or physics-residual updates where sub-half-ULP increments vanish into large background fields while aggregate short-step error looks small.
+- **Stdlib-only CI lost-update gating:** Block pull requests in GitHub Actions via `stencil-underflow-audit` whenever `float32`, `float16`, or `bfloat16` ties-to-even rounding drops state increments beyond budget, without installing NumPy or PyTorch on the CI runner.
+
+## How it compares to existing tools
+
+| Approach | Measures rounding vs exact discrete Fourier symbol | Separates storage underflow from tendency precision | Catches shallow-water energy drift beyond RK4 damping | Runs stdlib CI gate without NumPy |
+| :--- | :--- | :--- | :--- | :--- |
+| Naive all-`float32` casting | No | Loses `84.5 %` of small updates on `288 K` | No (energy drift exceeds scheme damping) | No |
+| `float64` step stored into `float32` state | No | Still loses `84.7 %` at the final storage cast | No | No |
+| Comparing `float32` against a `float64` run with `pytest.approx` | Conflates `float64` roundoff with discretisation error | Requires brittle manual tolerances per variable | Rarely checks semi-discrete energy budgets | `pytest` required |
+| **`mixed-precision-stencils`** | **Yes (`P(dt L(k))^n` exact discrete reference)** | **Yes (six storage/compute variants + `f32-perturbation`)** | **Yes (paired bootstrap & exact sign tests)** | **Yes (`mpstencils.underflow_gate`)** |
+
+## Drop into your codebase in 3 lines
+
+```python
+from mpstencils.underflow_gate import audit_lost_updates
+
+report = audit_lost_updates(u=[288.0, 288.0, 288.0, 288.0], du=[1.0e-6, -1.0e-6, 1.0e-6, -1.0e-6], dtype="float32")
+print(report.lost_update_fraction, report.relative_flux_loss)
+```
+
+Run the self-contained examples (`python examples/01_quickstart.py` and `python examples/02_custom_array_audit.py`), or use the unified [`invaria`](https://github.com/zuhalsicim/invaria) package (`22` deterministic gates across precision, physics conservation, geometry, optics, quantum, and statistical power) paired with visual trace replay in [`physdeck`](https://github.com/zuhalsicim/physdeck) (`v1.2.0`).
 
 ## The question
 
@@ -383,6 +410,11 @@ tests the kernel on the embedded and the compiled CPU backend.
   A mixed-precision version of ICON's dynamical core, with a limited number of fields in single precision
   chosen by scientific judgement, showed no impact on the meteorological scores in that paper.
 
+## Architecture, Reproduce, and Scope/Limits
+
+- **Architecture:** Five-layer `import-linter` package hierarchy (`engine` -> `reference | modes` -> `advection | diffusion | shallow_water | nonlinear | stats` -> `verify | portability` -> `run`) plus zero-dependency `underflow_gate.py`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md) for the dataflow diagram and design rationale.
+- **Reproduce & Scope:** Full benchmark reproduction commands are in [Run it](#run-it); modelling boundaries (linear periodic Fourier references, manufactured `8 x 8` nonlinear product flux, single-update Kahan scope, and CPU timings) are documented in [Limits](#limits).
+
 ## Reading order
 
 1. `mpstencils/engine.py`: the variants and the one addition they differ in.
@@ -397,10 +429,11 @@ tests the kernel on the embedded and the compiled CPU backend.
 
 The half-ULP `float32` stagnation deadzone (including the `288 K` offset witness), `(base, delta)` shifted-perturbation preservation, and iterative defect-correction contraction are machine-checked constructively in [`Finitum/Precision.lean`](https://github.com/Scientia-finita/proofs/blob/main/Finitum/Precision.lean) (0 `sorry`, 0 `Classical.choice`).
 
-Apache-2.0 license. See [LICENSE](LICENSE).
+Apache-2.0 license. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Related Verification & Scientific Computing Suites
 
+- **Unified Gates & Visual Debugging:** [invaria](https://github.com/zuhalsicim/invaria) ([Interactive WASM Lab](https://zuhalsicimkaradavut.com/invaria/)) · [physdeck](https://github.com/zuhalsicim/physdeck) ([Live Browser Lab `v1.2.0`](https://zuhalsicimkaradavut.com/physdeck/))
 - **Formal Verification (Lean 4 & Safe Rust):** [prob-consistency-guard](https://github.com/zuhalsicim/prob-consistency-guard) · [sql-rewrite-scorecard](https://github.com/zuhalsicim/sql-rewrite-scorecard) ([Interactive SQL 3VL Lab](https://zuhalsicimkaradavut.com/sql-null/)) · [clawvm-lean4-audit](https://github.com/zuhalsicim/clawvm-lean4-audit) · [when-tests-pass](https://github.com/zuhalsicim/when-tests-pass) ([Interactive WASM Mysteries](https://zuhalsicimkaradavut.com/when-tests-pass/)) · [Scientia Finita](https://scientia-finita.github.io)
 - **Numerical Reliability & Physics Simulation:** [tunnel-taught](https://github.com/zuhalsicim/tunnel-taught) ([WebGPU Wind Tunnel](https://zuhalsicimkaradavut.com/tunnel-taught/)) · [sciml-precision-audit](https://github.com/zuhalsicim/sciml-precision-audit) · [mixed-precision-stencils](https://github.com/zuhalsicim/mixed-precision-stencils) ([Float32 Microscope](https://zuhalsicimkaradavut.com/float32/)) · [cooling-surrogate](https://github.com/zuhalsicim/cooling-surrogate) · [dynamics-release-gate](https://github.com/zuhalsicim/dynamics-release-gate)
 - **Inverse Problems, CompBio & Scientific Imaging:** [differentiable-optics](https://github.com/zuhalsicim/differentiable-optics) · [sparse-tomography-lab](https://github.com/zuhalsicim/sparse-tomography-lab) · [inverse-uq-bench](https://github.com/zuhalsicim/inverse-uq-bench) · [geo-med-vision](https://github.com/zuhalsicim/geo-med-vision) · [esm2-precision-audit](https://github.com/zuhalsicim/esm2-precision-audit)

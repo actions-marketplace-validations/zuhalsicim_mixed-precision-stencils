@@ -23,6 +23,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Verify Apache-2.0 SPDX headers
+        run: python scripts/check_spdx.py
+      - name: Audit GitHub Actions workflows with zizmor
+        run: uvx zizmor .github/workflows
       - run: pip install pre-commit==4.7.0
       - run: pre-commit run --all-files --show-diff-on-failure
       - name: No secret in any commit
@@ -89,6 +94,10 @@ jobs:
           PY
       - name: Smoke run of all three cases and variants on a tiny config
         run: python -m mpstencils.run --config configs/smoke.json --results smoke-results --no-readme
+      - name: Run standalone examples
+        run: |
+          python examples/01_quickstart.py
+          python examples/02_custom_array_audit.py
 
   gt4py:
     runs-on: ubuntu-latest
