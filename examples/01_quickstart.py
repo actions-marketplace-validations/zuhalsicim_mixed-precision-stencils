@@ -5,11 +5,18 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import numpy as np
 
-from mpstencils import diffusion
-from mpstencils.engine import F64, VARIANTS, Operator, integrate
-from mpstencils.reference import discrete_exact
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from mpstencils import diffusion  # noqa: E402
+from mpstencils.engine import F64, VARIANTS, Operator, integrate  # noqa: E402
+from mpstencils.reference import discrete_exact  # noqa: E402
 
 
 def main() -> None:

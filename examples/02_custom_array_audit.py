@@ -6,11 +6,16 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from pathlib import Path
 
-from mpstencils.underflow_gate import audit_lost_updates
-from mpstencils.underflow_gate import main as gate_main
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from mpstencils.underflow_gate import audit_lost_updates  # noqa: E402
+from mpstencils.underflow_gate import main as gate_main  # noqa: E402
 
 
 def main() -> None:
