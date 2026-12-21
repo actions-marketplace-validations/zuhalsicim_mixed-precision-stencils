@@ -53,7 +53,7 @@ fail_under = 50
 python_version = "3.12"
 strict = true
 mypy_path = ["scripts"]
-files = ["mpstencils", "scripts", "tests"]
+files = ["mpstencils", "scripts", "tests", "examples"]
 
 [[tool.mypy.overrides]]
 module = ["dace.*", "gridtools_cpp.*", "gt4py.*", "nanobind.*", "scipy.*"]

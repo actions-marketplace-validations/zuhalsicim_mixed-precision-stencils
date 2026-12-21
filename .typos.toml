@@ -1,0 +1,3 @@
+[default]
+# The German summary of the README.
+extend-ignore-re = ['(?s)\*\*Kurz auf Deutsch\.\*\*.*?\n\n']
